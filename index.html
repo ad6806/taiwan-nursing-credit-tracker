@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taiwan Nursing Credit Tracker</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:#f6f7fb;color:#172033}
+main{max-width:920px;margin:auto;padding:24px}
+.card{background:#fff;border:1px solid #dde3ef;border-radius:16px;padding:20px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.num{font-size:2rem;font-weight:700}
+button,input,select{font:inherit;padding:10px;border-radius:10px;border:1px solid #b9c4d8}
+button{background:#2456a6;color:#fff;cursor:pointer}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid #e5e9f2;text-align:left}
+small{color:#5b6b84}
+</style>
+</head>
+<body>
+<main>
+<h1>Taiwan Nursing Credit Tracker</h1>
+<p>Offline-first continuing-education credit tracking for nurses. Data stays in this browser. Do not enter national ID numbers, passwords, or patient information.</p>
+
+<section class="card grid" aria-label="Credit summary">
+<div><div class="num" id="recognised">0</div><small>Recognised credits</small></div>
+<div><div class="num" id="pending">0</div><small>Pending estimated credits</small></div>
+<div><div class="num" id="remaining">120</div><small>Remaining to 120</small></div>
+<div><div class="num" id="count">0</div><small>Course records</small></div>
+</section>
+
+<section class="card">
+<h2>Add course</h2>
+<form id="form">
+<input name="date" type="date" required aria-label="Date">
+<input name="title" placeholder="Course title" required aria-label="Course title">
+<select name="category" aria-label="Category">
+<option value="professional">Professional</option>
+<option value="quality">Quality</option>
+<option value="ethics">Ethics</option>
+<option value="regulations">Regulations</option>
+</select>
+<input name="credits" type="number" min="0" step="0.1" placeholder="Credits" required aria-label="Credits">
+<select name="status" aria-label="Status">
+<option value="pending">Pending upload</option>
+<option value="recognised">Recognised</option>
+</select>
+<button type="submit">Add</button>
+</form>
+<p>
+<button id="sample" type="button">Load sample data</button>
+<button id="exportJson" type="button">Export JSON</button>
+<button id="exportCsv" type="button">Export CSV</button>
+</p>
+</section>
+
+<section class="card">
+<h2>Records</h2>
+<table><thead><tr><th>Date</th><th>Course</th><th>Category</th><th>Credits</th><th>Status</th></tr></thead>
+<tbody id="rows"></tbody></table>
+</section>
+<p><small>Estimates only. Always verify credits in the official registry.</small></p>
+</main>
+<script>
+const KEY='nursing-credit-tracker-v1';
+let records=JSON.parse(localStorage.getItem(KEY)||'[]');
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(records));render();}
+function render(){
+ const rec=records.filter(r=>r.status==='recognised').reduce((s,r)=>s+Number(r.credits||r.recognisedCredits||0),0);
+ const pen=records.filter(r=>r.status!=='recognised').reduce((s,r)=>s+Number(r.credits||r.estimatedCredits||0),0);
+ $('recognised').textContent=rec.toFixed(1);$('pending').textContent=pen.toFixed(1);
+ $('remaining').textContent=Math.max(0,120-rec).toFixed(1);$('count').textContent=records.length;
+ $('rows').innerHTML=records.map(r=>`<tr><td>${r.date||''}</td><td>${escapeHtml(r.title||'')}</td><td>${r.category||''}</td><td>${r.credits||r.estimatedCredits||0}</td><td>${r.status||''}</td></tr>`).join('');
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);
+ records.push({date:f.get('date'),title:f.get('title'),category:f.get('category'),credits:Number(f.get('credits')),status:f.get('status')});
+ e.target.reset();save();});
+$('sample').onclick=()=>{records=[
+ {date:'2026-01-15',title:'Sample geriatric care update',category:'professional',credits:2,status:'recognised'},
+ {date:'2026-02-10',title:'Sample infection control refresher',category:'quality',credits:1,status:'pending'},
+ {date:'2026-03-05',title:'Sample gender and workplace safety course',category:'regulations',credits:1,status:'pending'}];save();};
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();}
+$('exportJson').onclick=()=>download('nursing-credits.json',JSON.stringify(records,null,2),'application/json');
+$('exportCsv').onclick=()=>download('nursing-credits.csv','date,title,category,credits,status\n'+records.map(r=>[r.date,JSON.stringify(r.title||''),r.category,r.credits||r.estimatedCredits||0,r.status].join(',')).join('\n'),'text/csv');
+render();
+</script>
+</body>
+</html>
